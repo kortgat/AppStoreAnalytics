@@ -1,0 +1,158 @@
+@model AppStoreAnalytics.Application.DTOs.DashboardViewModel
+@{
+    ViewData["Title"] = "Store Comparison";
+}
+
+<h2>Store Comparison</h2>
+
+@if (Model.InstallsByStore.Count == 0)
+{
+    <div class="alert alert-info">
+        No data available yet. Run ingestion to fetch data from stores.
+    </div>
+}
+else
+{
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Installs by Store</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="installCompareChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Average Rating by Store</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="ratingCompareChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Daily Installs Comparison</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="dailyCompareChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Store Summary</h5>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>Store</th>
+                                <th class="text-end">Total Installs</th>
+                                <th class="text-end">Active Devices</th>
+                                <th class="text-end">Avg Rating</th>
+                                <th class="text-end">Total Ratings</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var store in Model.InstallsByStore)
+                            {
+                                var rating = Model.RatingsByStore.FirstOrDefault(r => r.StoreType == store.StoreType);
+                                <tr>
+                                    <td><strong>@store.StoreType</strong></td>
+                                    <td class="text-end">@store.TotalInstalls.ToString("N0")</td>
+                                    <td class="text-end">@store.ActiveDevices.ToString("N0")</td>
+                                    <td class="text-end">@(rating?.AverageRating.ToString("F1") ?? "N/A")</td>
+                                    <td class="text-end">@(rating?.TotalRatings.ToString("N0") ?? "N/A")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        const storeColors = {
+            'GooglePlay': '#34A853',
+            'Apple': '#007AFF',
+            'Huawei': '#CE0E2D'
+        };
+
+        const installData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.InstallsByStore));
+        const ratingsData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RatingsByStore));
+
+        // Install comparison doughnut
+        if (installData.length > 0) {
+            new Chart(document.getElementById('installCompareChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: installData.map(d => d.storeType.toString()),
+                    datasets: [{
+                        data: installData.map(d => d.totalInstalls),
+                        backgroundColor: installData.map(d => storeColors[d.storeType.toString()] || '#6c757d')
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // Rating comparison
+        if (ratingsData.length > 0) {
+            new Chart(document.getElementById('ratingCompareChart'), {
+                type: 'bar',
+                data: {
+                    labels: ratingsData.map(d => d.storeType.toString()),
+                    datasets: [{
+                        label: 'Average Rating',
+                        data: ratingsData.map(d => d.averageRating),
+                        backgroundColor: ratingsData.map(d => storeColors[d.storeType.toString()] || '#6c757d')
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { min: 0, max: 5 } }
+                }
+            });
+        }
+
+        // Daily comparison line chart
+        if (installData.length > 0) {
+            const datasets = installData.map(store => ({
+                label: store.storeType.toString(),
+                data: store.dailyData.map(d => ({ x: d.date, y: d.installs })),
+                borderColor: storeColors[store.storeType.toString()] || '#6c757d',
+                fill: false,
+                tension: 0.3
+            }));
+
+            const allDates = [...new Set(installData.flatMap(s => s.dailyData.map(d => d.date)))].sort();
+
+            new Chart(document.getElementById('dailyCompareChart'), {
+                type: 'line',
+                data: { labels: allDates, datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+    </script>
+}

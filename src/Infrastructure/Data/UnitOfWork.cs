@@ -1,0 +1,15 @@
+using AppStoreAnalytics.Domain.Interfaces;
+
+namespace AppStoreAnalytics.Infrastructure.Data;
+
+public class UnitOfWork(AppDbContext context) : IUnitOfWork
+{
+    public async Task<int> SaveChangesAsync(CancellationToken ct = default)
+        => await context.SaveChangesAsync(ct);
+
+    public void Dispose()
+    {
+        context.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}

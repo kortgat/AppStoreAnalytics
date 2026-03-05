@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: appstoreanalytics
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=appstoreanalytics;Username=postgres;Password=postgres"
+      IngestionApiKey__ApiKey: "change-me-to-a-secure-random-key"
+      AppStoreCredentials__GooglePlay__ApiKey: ""
+      AppStoreCredentials__GooglePlay__ServiceAccountJsonPath: ""
+      AppStoreCredentials__Apple__IssuerId: ""
+      AppStoreCredentials__Apple__KeyId: ""
+      AppStoreCredentials__Apple__PrivateKeyPath: ""
+      AppStoreCredentials__Huawei__ClientId: ""
+      AppStoreCredentials__Huawei__ClientSecret: ""
+
+volumes:
+  pgdata:

@@ -1,0 +1,88 @@
+@model IReadOnlyList<AppStoreAnalytics.Application.DTOs.CountryBreakdownDto>
+@{
+    ViewData["Title"] = "Country Breakdown";
+}
+
+<h2>Country Breakdown</h2>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">
+        No country data available yet. Run ingestion to fetch data from stores.
+    </div>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>Installs by Country</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="countryChart" height="400"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Country Table</h5>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-striped table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Country</th>
+                                <th>Store</th>
+                                <th class="text-end">Installs</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var country in Model)
+                            {
+                                <tr>
+                                    <td>@country.CountryCode</td>
+                                    <td><span class="badge bg-secondary">@country.StoreType</span></td>
+                                    <td class="text-end">@country.Installs.ToString("N0")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        const countryData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model));
+        if (countryData.length > 0) {
+            // Aggregate by country
+            const byCountry = {};
+            countryData.forEach(d => {
+                byCountry[d.countryCode] = (byCountry[d.countryCode] || 0) + d.installs;
+            });
+            const sorted = Object.entries(byCountry).sort((a, b) => b[1] - a[1]).slice(0, 20);
+
+            new Chart(document.getElementById('countryChart'), {
+                type: 'bar',
+                data: {
+                    labels: sorted.map(s => s[0]),
+                    datasets: [{
+                        label: 'Installs',
+                        data: sorted.map(s => s[1]),
+                        backgroundColor: 'rgba(54, 162, 235, 0.7)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: { x: { beginAtZero: true } }
+                }
+            });
+        }
+    </script>
+}

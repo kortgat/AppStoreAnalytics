@@ -1,0 +1,149 @@
+@model AppStoreAnalytics.Application.DTOs.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body text-center">
+                <h5 class="card-title">Total Installs</h5>
+                <h2>@Model.TotalInstalls.ToString("N0")</h2>
+            </div>
+        </div>
+    </div>
+    @foreach (var store in Model.InstallsByStore)
+    {
+        <div class="col-md-3">
+            <div class="card text-white bg-info">
+                <div class="card-body text-center">
+                    <h6 class="card-title">@store.StoreType</h6>
+                    <h3>@store.TotalInstalls.ToString("N0")</h3>
+                    <small>Active: @store.ActiveDevices.ToString("N0")</small>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5>Daily Installs (Last @ViewBag.Days Days)</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="dailyInstallsChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Ratings Distribution</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="ratingsChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Recent Reviews</h5>
+                <a asp-action="Reviews" asp-route-appId="@ViewBag.AppId" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body">
+                @if (Model.RecentReviews.Count == 0)
+                {
+                    <p class="text-muted">No reviews available yet. Run ingestion to fetch data.</p>
+                }
+                else
+                {
+                    <div class="list-group">
+                        @foreach (var review in Model.RecentReviews.Take(5))
+                        {
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between">
+                                    <strong>@review.AuthorName</strong>
+                                    <span class="badge bg-secondary">@review.StoreType</span>
+                                </div>
+                                <div class="text-warning mb-1">
+                                    @for (int i = 0; i < review.StarRating; i++) { <text>★</text> }
+                                    @for (int i = review.StarRating; i < 5; i++) { <text>☆</text> }
+                                </div>
+                                @if (!string.IsNullOrEmpty(review.Title))
+                                {
+                                    <strong>@review.Title</strong>
+                                }
+                                <p class="mb-1">@review.Body</p>
+                                <small class="text-muted">@review.ReviewDate.ToString("yyyy-MM-dd")</small>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Daily Installs Chart
+        const dailyData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CombinedDailyInstalls));
+        if (dailyData.length > 0) {
+            new Chart(document.getElementById('dailyInstallsChart'), {
+                type: 'line',
+                data: {
+                    labels: dailyData.map(d => d.date),
+                    datasets: [{
+                        label: 'Daily Installs',
+                        data: dailyData.map(d => d.installs),
+                        borderColor: 'rgb(75, 192, 192)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        // Ratings Chart
+        const ratingsData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RatingsByStore));
+        if (ratingsData.length > 0) {
+            const combined = {
+                oneStar: ratingsData.reduce((s, r) => s + r.oneStar, 0),
+                twoStar: ratingsData.reduce((s, r) => s + r.twoStar, 0),
+                threeStar: ratingsData.reduce((s, r) => s + r.threeStar, 0),
+                fourStar: ratingsData.reduce((s, r) => s + r.fourStar, 0),
+                fiveStar: ratingsData.reduce((s, r) => s + r.fiveStar, 0)
+            };
+            new Chart(document.getElementById('ratingsChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['1★', '2★', '3★', '4★', '5★'],
+                    datasets: [{
+                        label: 'Ratings',
+                        data: [combined.oneStar, combined.twoStar, combined.threeStar, combined.fourStar, combined.fiveStar],
+                        backgroundColor: ['#dc3545', '#fd7e14', '#ffc107', '#20c997', '#198754']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y'
+                }
+            });
+        }
+    </script>
+}
